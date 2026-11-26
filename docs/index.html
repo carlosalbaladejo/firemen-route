@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#efe3c6">
+  <link rel="tv-game-manifest" href="./game.json">
+  <link rel="icon" href="./cover.jpg">
+  <link rel="stylesheet" href="./style.css">
+  <title>Firemen Route</title>
+</head>
+<body>
+  <main id="game" data-screen="plan">
+    <header>
+      <div class="brand"><span class="emblem" aria-hidden="true">B</span><h1>Firemen Route</h1></div>
+      <div class="mission"><strong id="mission-count"></strong></div>
+      <button id="sound-button" aria-label="Activar sonido" title="Activar sonido">♪</button>
+    </header>
+    <div class="stage">
+      <section class="view">
+        <canvas id="city" aria-label="Plano de la ciudad"></canvas>
+        <div id="scene-label" class="stamp"></div>
+        <div id="curtain" hidden></div>
+        <div id="modal" hidden></div>
+      </section>
+      <aside id="console">
+        <section id="result" hidden></section>
+        <div class="program">
+          <h2>Programa</h2>
+          <div class="host-hints" aria-label="Cuadrado: borrar. Triángulo: simular."><span><kbd>□</kbd> ↶</span><span><kbd>△</kbd> ▶</span></div>
+          <div id="program-queue"><ol id="commands" aria-label="Flechas del programa"></ol></div>
+        </div>
+        <div class="controls">
+          <div id="directions" aria-label="Elegir dirección">
+            <button data-control="left" aria-label="Izquierda">←</button><button data-control="up" aria-label="Arriba">↑</button>
+            <button data-control="down" aria-label="Abajo">↓</button><button data-control="right" aria-label="Derecha">→</button>
+          </div>
+          <div class="commands-actions">
+            <button id="undo" data-control="undo" disabled><kbd>□</kbd><span>Borrar</span></button>
+            <button id="run" data-control="run" disabled><kbd>△</kbd><span>Simular</span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

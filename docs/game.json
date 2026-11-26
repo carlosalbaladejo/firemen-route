@@ -1,0 +1,16 @@
+{
+    "version": 1,
+    "title": "Firemen Route",
+    "cover": "./cover.jpg",
+    "actions": [
+        {"id":"up","label":"Arriba","default":"dpad_up"},
+        {"id":"down","label":"Abajo","default":"dpad_down"},
+        {"id":"left","label":"Izquierda","default":"dpad_left"},
+        {"id":"right","label":"Derecha","default":"dpad_right"},
+        {"id":"add","label":"Aceptar","default":"south"},
+        {"id":"undo","label":"Borrar instrucción / volver","default":"west"},
+        {"id":"run","label":"Simular programa","default":"north"},
+        {"id":"menu","label":"Opciones de la misión","default":"select"},
+        {"id":"pause","label":"Pausa / continuar","default":"start"}
+    ]
+}
