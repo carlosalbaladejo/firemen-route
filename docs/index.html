@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#efe3c6">
   <link rel="tv-game-manifest" href="./game.json">
   <link rel="icon" href="./cover.jpg">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=fullscreen-1">
   <title>Firemen Route</title>
 </head>
 <body>
@@ -15,6 +15,12 @@
       <div class="brand"><span class="emblem" aria-hidden="true">F</span><h1>Firemen Route</h1></div>
       <div class="mission"><strong id="mission-count"></strong></div>
       <button id="sound-button" aria-label="Activar sonido" title="Activar sonido">♪</button>
+      <button id="fullscreen" type="button" hidden>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="expand" d="M9 9 4 4m0 4V4h4m7 5 5-5m-4 0h4v4m-5 7 5 5m0-4v4h-4m-7-5-5 5m4 0H4v-4"/>
+              <path class="collapse" d="m4 4 5 5M5 9h4V5m11-1-5 5m0-4v4h4m1 11-5-5m4 0h-4v4m-11 1 5-5m0 4v-4H5"/>
+          </svg>
+      </button>
     </header>
     <div class="stage">
       <section class="view">
@@ -44,5 +50,6 @@
     </div>
   </main>
   <script type="module" src="./game.js"></script>
+<script type="module" src="./fullscreen.js"></script>
 </body>
 </html>

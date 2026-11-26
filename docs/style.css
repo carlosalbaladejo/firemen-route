@@ -105,3 +105,10 @@ kbd { display:inline-grid; place-items:center; min-width:1.3em; min-height:1.4em
     #program-queue { min-height:50px; max-height:50px; overflow-x:auto; overflow-y:hidden; }
     #commands { flex-wrap:nowrap; width:max-content; min-width:100%; }
 }
+
+#fullscreen[hidden] { display: none; }
+#fullscreen { width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; }
+#fullscreen .collapse, :fullscreen #fullscreen .expand { display: none; }
+:fullscreen #fullscreen .collapse { display: inline; }
+#fullscreen:not([hidden]) { display: flex; flex: none; background: #f8e2b3; }
+#game.hosted #fullscreen:not([hidden]) { display: none; }
