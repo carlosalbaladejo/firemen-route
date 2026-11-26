@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#efe3c6">
   <link rel="tv-game-manifest" href="./game.json">
   <link rel="icon" href="./cover.jpg">
-  <link rel="stylesheet" href="./style.css?v=fullscreen-1">
+  <link rel="stylesheet" href="./style.css?v=locale-1">
   <title>Firemen Route</title>
 </head>
 <body>
@@ -14,6 +14,7 @@
     <header>
       <div class="brand"><span class="emblem" aria-hidden="true">F</span><h1>Firemen Route</h1></div>
       <div class="mission"><strong id="mission-count"></strong></div>
+      <button type="button" id="settings" data-control="menu" aria-label="Configuración" title="Configuración">⚙</button>
       <button id="sound-button" aria-label="Activar sonido" title="Activar sonido">♪</button>
       <button id="fullscreen" type="button" hidden>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -49,7 +50,7 @@
       </aside>
     </div>
   </main>
-  <script type="module" src="./game.js"></script>
+  <script type="module" src="./game.js?v=locale-1"></script>
 <script type="module" src="./fullscreen.js"></script>
 </body>
 </html>

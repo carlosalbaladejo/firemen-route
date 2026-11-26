@@ -1,7 +1,9 @@
 import { levels, makeCity, compile } from './city.js';
-import { createPainter } from './render.js';
+import { createPainter } from './render.js?v=locale-1';
 import { begin, advance } from './simulation.js';
 import { audio } from './audio.js';
+
+import { t, languageOption, toggleLanguage, localizedHTML } from './locale.js';
 
 const element = id => document.getElementById(id);
 const ui = Object.fromEntries(['game','city','mission-count','scene-label','commands','program-queue',
@@ -52,7 +54,7 @@ function resetPlan() {
 }
 function renderPlan() {
     ui.commands.innerHTML = instructions.map(move =>
-        `<li aria-label="${directionNames[move]}">${arrows[move]}</li>`).join('');
+        `<li aria-label="${t(directionNames[move])}">${arrows[move]}</li>`).join('');
     ui.undo.disabled = instructions.length === 0;
     ui.run.disabled = instructions.length === 0;
     ui['program-queue'].dataset.full = String(instructions.length >= stepLimit);
@@ -77,7 +79,7 @@ function play(cue) {
 function setPhase(next) {
     phase = next;
     ui.game.dataset.screen = next;
-    ui.city.setAttribute('aria-label', next === 'plan' ? 'Plano de la ciudad' : 'Simulación de la ruta de bomberos');
+    ui.city.setAttribute('aria-label', t(next === 'plan' ? 'Plano de la ciudad' : 'Simulación de la ruta de bomberos'));
     ui['scene-label'].textContent = {plan:'',drive:'▶',water:'',result:''}[next];
     ui['scene-label'].hidden = next !== 'drive';
     ui.result.hidden = next !== 'result';
@@ -100,8 +102,15 @@ function renderResult() {
     const {success} = movie;
     const last = city.level === levels.length - 1;
     ui.result.dataset.success = success ? 'yes' : 'no';
-    ui.result.innerHTML = `<h2>${success ? '¡Apagado!' : '¡Uy!'}</h2>
-        <div class="card-buttons"><button class="selected" data-choice="${success ? 'next' : 'review'}"><kbd>×</kbd> ${success ? (last ? 'Volver a empezar' : 'Siguiente') : 'Reintentar'}</button></div>`;
+    ui.result.innerHTML = localizedHTML(`<h2>${success ? '¡Apagado!' : '¡Uy!'}</h2>
+        <div class="card-buttons"><button class="selected" data-choice="${success ? 'next' : 'review'}"><kbd>×</kbd> ${success ? (last ? 'Volver a empezar' : 'Siguiente') : 'Reintentar'}</button></div>`);
+}
+function renderSettings() {
+    ui.modal.innerHTML = localizedHTML(`<div class="card"><h2>Configuración</h2><div class="card-buttons">
+        <button data-choice="resume">Seguir</button><button data-choice="language">${languageOption()}</button>
+        <button data-choice="review">Volver al plano</button><button data-choice="reroll">Nuevo mapa</button>
+    </div></div>`);
+    ui.modal.querySelectorAll('button')[menuSelection].classList.add('selected');
 }
 function changeModal(open) {
     modal = open;
@@ -109,7 +118,7 @@ function changeModal(open) {
     if (open) {
         sound.stop();
         menuSelection = 0;
-        ui.modal.innerHTML = '<div class="card"><h2>Pausa</h2><div class="card-buttons"><button class="selected" data-choice="resume">Seguir</button><button data-choice="review">Volver al plano</button><button data-choice="reroll">Nuevo mapa</button></div></div>';
+        renderSettings();
     } else {
         ui.modal.textContent = '';
         if (phase === 'water' || phase === 'drive') sound.loop(phase);
@@ -117,6 +126,17 @@ function changeModal(open) {
     dirty = true;
 }
 function chooseMenu(choice) {
+    if (choice === 'language') {
+        const focus = ui.modal.contains(document.activeElement);
+        toggleLanguage();
+        dirty = true;
+        ui.city.setAttribute('aria-label', t(phase === 'plan' ? 'Plano de la ciudad' : 'Simulación de la ruta de bomberos'));
+        Array.from(ui.commands.children).forEach((line, i) => line.setAttribute('aria-label', t(directionNames[instructions[i]])));
+        if (phase === 'result') renderResult();
+        renderSettings();
+        if (focus) ui.modal.querySelector('[data-choice="language"]').focus();
+        return;
+    }
     if (choice === 'resume') { changeModal(false); return; }
     if (modal) changeModal(false);
     if (choice === 'review') resetPlan();
@@ -193,6 +213,7 @@ window.addEventListener('message', ({data,source})=>{
 window.addEventListener('keydown',event=>{
     const action=keys.get(event.code);
     if (!action || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target?.localName === 'button' && ['Enter', ' '].includes(event.key)) return;
     event.preventDefault();
     if (event.repeat || host!==null) return;
     activateAudio(true);

@@ -1,5 +1,7 @@
 import { random, riverX, sampleStreet } from './city.js';
 
+import { t } from './locale.js';
+
 const ink = '#4b4535';
 const roadFill = '#e3c392';
 const palette = ['#6d895e', '#87a072', '#9fa56b', '#729482'];
@@ -88,7 +90,7 @@ function districtDecoration(city) {
 export function createPainter(canvas) {
     const c = canvas.getContext('2d', { alpha: false });
     let w = 1, h = 1, ratio = 1;
-    let city = null, decoration, mapCamera, mapLayer;
+    let city = null, decoration, mapCamera, mapLayer, stationLabel;
     let movieCamera = null;
 
     function resize() {
@@ -237,7 +239,8 @@ export function createPainter(canvas) {
     }
 
     function paintMap(resized) {
-        if (!mapLayer || resized) {
+        if (!mapLayer || resized || stationLabel !== t('B')) {
+            stationLabel = t('B');
             mapCamera = mapProjection();
             const savedCanvas = document.createElement('canvas');
             savedCanvas.width = canvas.width;
@@ -256,7 +259,7 @@ export function createPainter(canvas) {
             dot(c,sx,sy,size,'#417365','#fff1c4',2);
             c.font=`900 ${Math.max(11,16*s)}px system-ui`;
             c.textAlign='center'; c.textBaseline='middle';
-            c.fillStyle='#fff1c4'; c.fillText('B',sx,sy+1);
+            c.fillStyle='#fff1c4'; c.fillText(stationLabel,sx,sy+1);
             dot(c,fx,fy,size,'#f4cc84','#9f4d39',2);
             flame(c,fx,fy+5,Math.max(.35,s*.64),0,.85);
             const saved=savedCanvas.getContext('2d');
