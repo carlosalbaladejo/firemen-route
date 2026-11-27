@@ -2,7 +2,19 @@ import { random, riverX, sampleStreet } from './city.js';
 
 import { t } from './locale.js';
 
-const ink = '#4b4535';
+const movieCachePixels = 1800000;
+
+function projectedX(x, y) { return x * .88 - y * .48; }
+function projectedY(x, y) { return x * .36 + y * .66; }
+
+function overlaps(a, b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+function boundsAt(x, y, left, top, right, bottom, scale) {
+    return { left: x + left * scale, top: y + top * scale,
+        right: x + right * scale, bottom: y + bottom * scale };
+}
 const roadFill = '#e3c392';
 const palette = ['#6d895e', '#87a072', '#9fa56b', '#729482'];
 const blockColors = ['#b0ba85', '#c3bb83', '#94ad81', '#a7b67f'];
@@ -91,7 +103,14 @@ export function createPainter(canvas) {
     const c = canvas.getContext('2d', { alpha: false });
     let w = 1, h = 1, ratio = 1;
     let city = null, decoration, mapCamera, mapLayer, stationLabel;
-    let movieCamera = null;
+    let movieCamera = null, movieLayers = null, scenery = [], fireBuilding;
+    let vignette;
+
+    function releaseMovieLayers() {
+        if (!movieLayers) return;
+        movieLayers.ground.width = movieLayers.city.width = 1;
+        movieLayers = null;
+    }
 
     function resize() {
         const width = canvas.clientWidth;
@@ -103,6 +122,9 @@ export function createPainter(canvas) {
         canvas.width = Math.round(w * ratio);
         canvas.height = Math.round(h * ratio);
         c.setTransform(ratio, 0, 0, ratio, 0, 0);
+        mapLayer = null;
+        releaseMovieLayers();
+        vignette = null;
         return true;
     }
     function load(next) {
@@ -110,6 +132,12 @@ export function createPainter(canvas) {
         decoration = districtDecoration(city);
         mapLayer = null;
         movieCamera = null;
+        releaseMovieLayers();
+        scenery = [
+            ...city.blocks.map(item => ({ item, draw: model, order: projectedY(item.x, item.y) + item.depth * .32 })),
+            ...city.trees.map(item => ({ item, draw: treeItem, order: projectedY(item.x, item.y) })),
+        ].sort((a, b) => a.order - b.order);
+        fireBuilding = city.blocks.find(item => item.special === 'fire');
     }
     function mapProjection() {
         const s = Math.min((w - 22) / 965, (h - 16) / 684);
@@ -121,12 +149,7 @@ export function createPainter(canvas) {
         const gain = 1 - Math.exp(-dt * 5.2);
         movieCamera.x += (target.x - movieCamera.x) * gain;
         movieCamera.y += (target.y - movieCamera.y) * gain;
-        const s = Math.max(.52, Math.min(w / 420, h / 267));
-        const xf = movieCamera.x, yf = movieCamera.y;
-        return { s, xy: (x, y, z = 0) => [
-            w * .5 + ((x - xf) * .88 - (y - yf) * .48) * s,
-            h * .52 + ((x - xf) * .36 + (y - yf) * .66 - z * .86) * s,
-        ] };
+        return movieCamera;
     }
     function bank(projection, width) {
         const left = [], right = [];
@@ -137,10 +160,10 @@ export function createPainter(canvas) {
         }
         return left.concat(right.reverse());
     }
-    function background(projection, tilted) {
+    function background(c, projection, tilted, area = { left: 0, top: 0, width: w, height: h }) {
         const { xy, s } = projection;
         c.fillStyle = tilted ? '#a6ae7d' : '#a9b489';
-        c.fillRect(0, 0, w, h);
+        c.fillRect(area.left, area.top, area.width, area.height);
         for (const patch of decoration.patches) poly(c, patch.points.map(p => xy(...p)), patch.color);
         c.globalAlpha = .27;
         for (const [x, y, size] of decoration.strokes) {
@@ -194,7 +217,7 @@ export function createPainter(canvas) {
         line(c, [xy(block.x - block.width * .44, block.y), xy(block.x + block.width * .44, block.y)],
             '#dfaa7c', Math.max(.7, s * 1.15));
     }
-    function treeItem(tree, projection, tilted) {
+    function treeItem(c, tree, projection, tilted) {
         const { xy, s } = projection;
         const x = tree.x, y = tree.y, r = tree.r;
         if (!tilted) {
@@ -209,7 +232,7 @@ export function createPainter(canvas) {
         ellipse(c, crown[0] - r * .18 * s, crown[1] - r * .16 * s, r * .66 * s, r * .77 * s, palette[tree.tone]);
         ellipse(c, crown[0] - r * .37 * s, crown[1] - r * .45 * s, r * .34 * s, r * .32 * s, '#a6ae73');
     }
-    function model(box, projection) {
+    function model(c, box, projection) {
         const { xy, s } = projection;
         const ground = rectangularSite(box.x, box.y, box.width, box.depth);
         const base = ground.map(p => xy(...p));
@@ -238,15 +261,15 @@ export function createPainter(canvas) {
         }
     }
 
-    function paintMap(resized) {
-        if (!mapLayer || resized || stationLabel !== t('B')) {
+    function paintMap() {
+        if (!mapLayer || stationLabel !== t('B')) {
             stationLabel = t('B');
             mapCamera = mapProjection();
             const savedCanvas = document.createElement('canvas');
             savedCanvas.width = canvas.width;
             savedCanvas.height = canvas.height;
-            background(mapCamera, false);
-            city.trees.forEach(item => treeItem(item, mapCamera, false));
+            background(c, mapCamera, false);
+            city.trees.forEach(item => treeItem(c, item, mapCamera, false));
             city.blocks.forEach(item => flatBlock(item, mapCamera));
             const {xy,s}=mapCamera;
             for (const node of city.nodes) {
@@ -363,54 +386,129 @@ export function createPainter(canvas) {
         }
     }
 
-    function paintMovie(scene, time, dt) {
-        const projection = follow(scene.camera || scene.position, dt);
-        const { xy, s } = projection;
-        background(projection, true);
-        const entities = [
-            ...city.blocks.map(item => ({ item, type: 'block', order: item.x * .36 + item.y * .66 + item.depth * .32 })),
-            ...city.trees.map(item => ({ item, type: 'tree', order: item.x * .36 + item.y * .66 })),
-            { type: 'truck', item: scene.position, order: scene.position.x*.36 + scene.position.y*.66 + 4 },
-        ].sort((a,b)=>a.order-b.order);
-        for (const entity of entities) {
-            const item = entity.item;
-            const p = xy(item.x,item.y);
-            if (p[0] < -72*s || p[1] < -62*s || p[0] > w+72*s || p[1] > h+80*s) continue;
-            if (entity.type === 'block') {
-                model(item, projection);
-                if (item.special === 'fire') {
-                    const power = scene.success && scene.stage === 'result' ? 0 :
-                        scene.success && scene.stage === 'water' ? Math.max(0, 1 - Math.max(0,scene.effect-.42)/1.35) : 1;
-                    const [x,y] = xy(item.x,item.y,item.height+5);
-                    if (power > 0) {
-                        for (let i=0; i<5; i++) {
-                            const a = (time*.7 + i / 5) % 1;
-                            c.globalAlpha = (1-a)*.45*power;
-                            ellipse(c,x+(a*17+Math.sin(time+i)*4)*s,y-(a*39+8)*s,(4+a*8)*s,(4+a*5)*s,'#675e4b');
-                        }
-                        c.globalAlpha=1;
-                        flame(c,x,y,s*.81,time,power);
-                        flame(c,x+8*s,y+2*s,s*.49,time+.21,power);
-                    }
-                }
-            } else if (entity.type === 'tree') treeItem(item, projection, true);
-            else truck(scene.position, scene.position.heading, projection, time);
+    function bakeMovie() {
+        const s = Math.max(.52, Math.min(w / 420, h / 267));
+        const projection = { s, xy: (x, y, z = 0) => [
+            projectedX(x, y) * s, (projectedY(x, y) - z * .86) * s,
+        ] };
+
+        // Camera targets are street positions, or a junction/building midpoint.
+        // Pad their projected bounds by a viewport so every pan is a bitmap crop.
+        const centers = city.nodes.flatMap(node => [
+            projection.xy(node.x, node.y),
+            projection.xy((node.x + node.building.x) / 2, (node.y + node.building.y) / 2),
+        ]);
+        const xs = centers.map(point => point[0]), ys = centers.map(point => point[1]);
+        const left = Math.floor(Math.min(...xs) - w * .5) - 2;
+        const top = Math.floor(Math.min(...ys) - h * .52) - 2;
+        const width = Math.ceil(Math.max(...xs) + w * .5) + 2 - left;
+        const height = Math.ceil(Math.max(...ys) + h * .48) + 2 - top;
+        const density = Math.min(ratio, Math.sqrt(movieCachePixels / (width * height)), 3072 / Math.max(width, height));
+        const makeLayer = () => {
+            const layer = document.createElement('canvas');
+            layer.width = Math.ceil(width * density);
+            layer.height = Math.ceil(height * density);
+            return layer;
+        };
+
+        const ground = makeLayer(), cityLayer = makeLayer();
+        const groundContext = ground.getContext('2d', { alpha: false });
+        const cityContext = cityLayer.getContext('2d', { alpha: false });
+        groundContext.setTransform(density, 0, 0, density, -left * density, -top * density);
+        groundContext.lineCap = groundContext.lineJoin = 'round';
+        background(groundContext, projection, true, { left, top, width, height });
+        cityContext.drawImage(ground, 0, 0);
+        cityContext.setTransform(density, 0, 0, density, -left * density, -top * density);
+        cityContext.lineCap = cityContext.lineJoin = 'round';
+        for (const entry of scenery) {
+            const [x, y] = projection.xy(entry.item.x, entry.item.y);
+            // Includes the tallest roof and station flag, and the tree shadows.
+            entry.bounds = boundsAt(x, y, -26, -56, 35, 29, s);
+            entry.draw(cityContext, entry.item, projection, true);
         }
-        action(scene, projection, time);
-        const vignette = c.createRadialGradient(w*.5,h*.47,Math.min(w,h)*.23,w*.5,h*.47,Math.max(w,h)*.68);
+
+        movieLayers = { ground, city: cityLayer, left, top, density, projection };
+        vignette = c.createRadialGradient(w*.5,h*.47,Math.min(w,h)*.23,w*.5,h*.47,Math.max(w,h)*.68);
         vignette.addColorStop(0,'#33292800');
         vignette.addColorStop(1,'#33292854');
-        c.fillStyle=vignette;
-        c.fillRect(0,0,w,h);
+    }
+
+    function copyMovieLayer(layer, area) {
+        const { left, top, density } = movieLayers;
+        const width = area.right - area.left, height = area.bottom - area.top;
+        c.drawImage(layer, (area.left - left) * density, (area.top - top) * density,
+            width * density, height * density, area.left, area.top, width, height);
+    }
+
+    function roofFire(x, y, s, time, power) {
+        for (let i = 0; i < 5; i++) {
+            const a = (time*.7 + i / 5) % 1;
+            c.globalAlpha = (1-a)*.45*power;
+            ellipse(c,x+(a*17+Math.sin(time+i)*4)*s,y-(a*39+8)*s,(4+a*8)*s,(4+a*5)*s,'#675e4b');
+        }
+        c.globalAlpha=1;
+        flame(c,x,y,s*.81,time,power);
+        flame(c,x+8*s,y+2*s,s*.49,time+.21,power);
+    }
+
+    function paintMovie(scene, time, dt) {
+        if (!movieLayers) bakeMovie();
+        const { projection, city: cityLayer, ground } = movieLayers;
+        const { xy, s } = projection;
+        const camera = follow(scene.camera || scene.position, dt);
+        const [cx, cy] = xy(camera.x, camera.y);
+        const view = { left: cx - w * .5, top: cy - h * .52, right: cx + w * .5, bottom: cy + h * .48 };
+        const { position } = scene;
+        const [tx, ty] = xy(position.x, position.y);
+        const [fx, fy] = xy(fireBuilding.x, fireBuilding.y, fireBuilding.height + 5);
+        const power = scene.success && scene.stage === 'result' ? 0 :
+            scene.success && scene.stage === 'water' ? Math.max(0, 1 - Math.max(0,scene.effect-.42)/1.35) : 1;
+        const actors = [
+            { bounds: boundsAt(tx, ty, -24, -27, 24, 12, s), order: projectedY(position.x, position.y) + 4,
+                draw: () => truck(position, position.heading, projection, time) },
+            { bounds: boundsAt(fx, fy, -22, -58, 36, 6, s),
+                order: projectedY(fireBuilding.x, fireBuilding.y) + fireBuilding.depth * .32,
+                draw: () => roofFire(fx, fy, s, time, power) },
+        ].filter((actor, i) => (i === 0 || power > 0) && overlaps(actor.bounds, view))
+            .sort((a, b) => a.order - b.order);
+
+        c.save();
+        c.translate(-view.left, -view.top);
+        copyMovieLayer(cityLayer, view);
+
+        // Restore only the animated footprints, then replay nearby objects in
+        // depth order so a house or tree still hides the truck and roof fire.
+        if (actors.length) {
+            const damage = actors.map(({ bounds }) => ({
+                left: Math.max(view.left, bounds.left), top: Math.max(view.top, bounds.top),
+                right: Math.min(view.right, bounds.right), bottom: Math.min(view.bottom, bounds.bottom),
+            }));
+            c.save();
+            c.beginPath();
+            for (const area of damage) c.rect(area.left, area.top, area.right-area.left, area.bottom-area.top);
+            c.clip();
+            for (const area of damage) copyMovieLayer(ground, area);
+            let index = 0;
+            for (const entry of scenery) {
+                while (index < actors.length && actors[index].order < entry.order) actors[index++].draw();
+                if (damage.some(area => overlaps(entry.bounds, area))) entry.draw(c, entry.item, projection, true);
+            }
+            while (index < actors.length) actors[index++].draw();
+            c.restore();
+        }
+        action(scene, projection, time);
+        c.restore();
+        c.fillStyle = vignette;
+        c.fillRect(0, 0, w, h);
     }
 
     return {
         load,
         draw(state, dt) {
-            const resized = resize();
+            resize();
             c.lineJoin = 'round'; c.lineCap = 'round';
             if (state.movie) paintMovie(state.movie, state.time, dt);
-            else { movieCamera = null; paintMap(resized); }
+            else { movieCamera = null; paintMap(); }
         },
 
     };

@@ -1,5 +1,5 @@
 import { levels, makeCity, compile } from './city.js';
-import { createPainter } from './render.js?v=locale-1';
+import { createPainter } from './render.js?v=replay-1';
 import { begin, advance } from './simulation.js';
 import { audio } from './audio.js';
 
@@ -241,6 +241,7 @@ ui.game.addEventListener('click',event=>{
 });
 function highlightStep() {
     const index=movie.index;
+    if (lineFocus === index && movie.stage === 'drive') return;
     const lines=Array.from(ui.commands.children);
     if (movie.blockedAt !== null && movie.stage !== 'drive') {
         lines[movie.blockedAt]?.classList.add('blocked');
